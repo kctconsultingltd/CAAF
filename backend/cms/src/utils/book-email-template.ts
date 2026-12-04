@@ -11,9 +11,14 @@
 export const SITE = /staging/i.test(process.env.RAILWAY_ENVIRONMENT_NAME || '')
   ? 'https://staging.capitalasaforce.com'
   : 'https://www.capitalasaforce.com';
-// Trimmed logo served with Cross-Origin-Resource-Policy: cross-origin (see
-// vercel.json) so webmail clients may load it. 212×187, shown at 73×64.
-const LOGO = `${SITE}/img/email/caaf-logo.png`;
+// Email images are served with Cross-Origin-Resource-Policy: cross-origin (see
+// vercel.json) so webmail clients may load them.
+// Gmail's apps invert colours in dark mode and ignore color-scheme, but never
+// touch images. So the logo carries its own navy plate (shown at 89×80, the
+// 73×64 mark plus 8px), and the brand band is painted with a navy image, so
+// the white lettering always sits on navy.
+const LOGO = `${SITE}/img/email/caaf-logo-navy.png`;
+const NAVY_TILE = `${SITE}/img/email/navy.png`;
 const SUBSTACK = 'https://tochukwuezeukwu.substack.com';
 const CONTACT = 'info@capitalasaforce.com';
 
@@ -128,6 +133,7 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
   @media only screen and (max-width: 620px) {
     .card { width: 100% !important; }
     .px { padding-left: 24px !important; padding-right: 24px !important; }
+    .px.brand { padding-left: 16px !important; padding-right: 16px !important; }
     .h1 { font-size: 26px !important; line-height: 32px !important; }
     .btn { display: block !important; text-align: center !important; }
   }
@@ -142,10 +148,10 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
 
     <!-- Brand band -->
     <tr>
-      <td class="px" style="background:${C.navy};padding:22px 40px;border-bottom:3px solid ${C.goldBright};">
+      <td class="px brand" bgcolor="${C.navy}" background="${NAVY_TILE}" style="background:${C.navy} url('${NAVY_TILE}') repeat;padding:14px 32px;border-bottom:3px solid ${C.goldBright};">
         <a href="${SITE}" style="text-decoration:none;">
-          <img src="${LOGO}" width="73" height="64" alt="Capital As A Force"
-            style="display:block;width:73px;height:64px;border:0;color:#ffffff;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:22px;" />
+          <img src="${LOGO}" width="89" height="80" alt="Capital As A Force"
+            style="display:block;width:89px;height:80px;border:0;color:#ffffff;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:22px;" />
         </a>
       </td>
     </tr>
