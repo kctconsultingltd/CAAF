@@ -467,7 +467,7 @@ export interface ApiBlogLinkBlogLink extends Struct.CollectionTypeSchema {
 export interface ApiBookOrderBookOrder extends Struct.CollectionTypeSchema {
   collectionName: 'book_orders';
   info: {
-    description: "One row per book bought by card through Stripe Checkout. The status says whether the PDF reached the buyer's inbox.";
+    description: "One row per book bought by card through Stripe Checkout. The status says whether the PDF reached the buyer's inbox: bounced means the email was sent but the buyer's mail server refused it (often a mistyped address).";
     displayName: 'Book Order';
     pluralName: 'book-orders';
     singularName: 'book-order';
@@ -482,6 +482,7 @@ export interface ApiBookOrderBookOrder extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'usd'>;
     email: Schema.Attribute.Email;
+    emailRequestId: Schema.Attribute.String;
     lastError: Schema.Attribute.Text;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -494,7 +495,7 @@ export interface ApiBookOrderBookOrder extends Struct.CollectionTypeSchema {
     resourceTitle: Schema.Attribute.String;
     sentAt: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<
-      ['pending', 'paid', 'sent', 'send_failed']
+      ['pending', 'paid', 'sent', 'send_failed', 'bounced']
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'pending'>;

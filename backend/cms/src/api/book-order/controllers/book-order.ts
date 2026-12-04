@@ -1,5 +1,6 @@
 import { factories } from '@strapi/strapi';
 import { fulfilOrder, getStripe, maskEmail } from '../../../utils/book-orders';
+import { handleBounce, parseBounces, verifyZeptoWebhook, zeptoWebhookConfigured } from '../../../utils/email-bounces';
 
 const UNPARSED = Symbol.for('unparsedBody');
 const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]+$/;
@@ -39,6 +40,40 @@ export default factories.createCoreController('api::book-order.book-order', ({ s
     ctx.body = { received: true };
   },
 
+  // ZeptoMail calls this when a sent email bounces. Only verified requests
+  // change anything; the reply is 200 either way, so ZeptoMail's "verify
+  // endpoint" check passes and it doesn't retry what we chose to ignore.
+  async emailWebhook(ctx) {
+    if (!zeptoWebhookConfigured()) {
+      strapi.log.error('[email-bounce] Webhook called but ZEPTO_WEBHOOK_KEY or ZEPTO_WEBHOOK_TOKEN is not set');
+      ctx.body = { received: true, ignored: 'not configured' };
+      return;
+    }
+    const bounces = parseBounces(ctx.request.body);
+    if (!bounces.length) {
+      ctx.body = { received: true };
+      return;
+    }
+    const raw = (ctx.request.body as any)?.[UNPARSED];
+    const ok = verifyZeptoWebhook(raw, {
+      signature: ctx.get('producer-signature') || undefined,
+      authorization: ctx.get('authorization') || undefined,
+    });
+    if (!ok) {
+      strapi.log.warn('[email-bounce] Webhook ignored: signature or Authorization header did not match');
+      ctx.body = { received: true, ignored: 'unverified' };
+      return;
+    }
+    for (const b of bounces) {
+      try {
+        await handleBounce(strapi, b);
+      } catch (err: any) {
+        strapi.log.error(`[email-bounce] Could not record bounce: ${err.message}`);
+      }
+    }
+    ctx.body = { received: true };
+  },
+
   // Polled by the Resources page after the buyer returns from Checkout. If the
   // webhook hasn't arrived yet, it asks Stripe directly and sends the book.
   async status(ctx) {
@@ -60,6 +95,8 @@ export default factories.createCoreController('api::book-order.book-order', ({ s
         status = latest?.status || status;
       }
     }
+    // The page knows "sent" and "send_failed"; a bounce is a failed delivery.
+    if (status === 'bounced') status = 'send_failed';
     ctx.body = { status, title: order.resourceTitle, email: maskEmail(email) };
   },
 }));

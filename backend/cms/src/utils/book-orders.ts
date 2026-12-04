@@ -96,6 +96,8 @@ export function fulfilOrder(strapi: any, sessionId: string, session?: Stripe.Che
 async function doFulfil(strapi: any, sessionId: string, given?: Stripe.Checkout.Session): Promise<FulfilResult> {
   let order: any = await strapi.db.query(ORDER).findOne({ where: { stripeSessionId: sessionId }, populate: ['resource'] });
   if (order?.status === 'sent') return { status: 'sent', title: order.resourceTitle, email: order.email };
+  // Bounced: resending to the same address would bounce again. Handled by hand.
+  if (order?.status === 'bounced') return { status: 'send_failed', title: order.resourceTitle, email: order.email };
 
   let session = given;
   if (!session) {
@@ -155,8 +157,9 @@ async function doFulfil(strapi: any, sessionId: string, given?: Stripe.Checkout.
     return { status: 'send_failed', title, email };
   }
 
+  let sent;
   try {
-    await sendBookEmail(strapi, email, resource, resource.file, 'purchase');
+    sent = await sendBookEmail(strapi, email, resource, resource.file, 'purchase');
   } catch (err: any) {
     strapi.log.error(`[book-order] Email to ${email} failed: ${err.message}`);
     await fail(`Email error: ${err.message}.`);
@@ -165,7 +168,7 @@ async function doFulfil(strapi: any, sessionId: string, given?: Stripe.Checkout.
 
   await strapi.db.query(ORDER).update({
     where: { id: order.id },
-    data: { status: 'sent', sentAt: new Date(), lastError: null },
+    data: { status: 'sent', sentAt: new Date(), lastError: null, emailRequestId: sent.requestId ?? null },
   });
   strapi.log.info(`[book-order] Sold and sent "${title}" to ${email}`);
   await notifyTelegram(`[book-order] Sold "${title}" for ${formatUsd(amount)} to ${email}. PDF sent.`);

@@ -5,7 +5,7 @@
     "singularName": "book-order",
     "pluralName": "book-orders",
     "displayName": "Book Order",
-    "description": "One row per book bought by card through Stripe Checkout. The status says whether the PDF reached the buyer's inbox."
+    "description": "One row per book bought by card through Stripe Checkout. The status says whether the PDF reached the buyer's inbox: bounced means the email was sent but the buyer's mail server refused it (often a mistyped address)."
   },
   "options": { "draftAndPublish": false },
   "pluginOptions": {},
@@ -17,13 +17,14 @@
     "currency": { "type": "string", "default": "usd" },
     "status": {
       "type": "enumeration",
-      "enum": ["pending", "paid", "sent", "send_failed"],
+      "enum": ["pending", "paid", "sent", "send_failed", "bounced"],
       "default": "pending",
       "required": true
     },
     "stripeSessionId": { "type": "string", "unique": true, "required": true },
     "stripePaymentIntentId": { "type": "string" },
     "sentAt": { "type": "datetime" },
+    "emailRequestId": { "type": "string" },
     "lastError": { "type": "text" }
   }
 }

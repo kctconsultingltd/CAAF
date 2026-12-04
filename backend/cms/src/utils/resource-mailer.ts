@@ -14,6 +14,8 @@ export interface BookFile {
 export interface SendResult {
   mode: 'attachment' | 'link';
   mocked: boolean;
+  /** ZeptoMail's id for the message; its bounce webhook quotes it back. */
+  requestId?: string;
 }
 
 function fileName(book: { title: string }, file: BookFile): string {
@@ -67,8 +69,8 @@ export async function sendBookEmail(
   // submissions), Resend otherwise (deal and investor forms).
   const zepto = process.env.ZEPTO_MAIL_API_TOKEN;
   if (zepto) {
-    await sendViaZeptoMail({ token: zepto, from, to, subject, html, text, mode, file, filename });
-    return { mode, mocked: false };
+    const requestId = await sendViaZeptoMail({ token: zepto, from, to, subject, html, text, mode, file, filename });
+    return { mode, mocked: false, requestId };
   }
 
   const key = process.env.RESEND_API_KEY;
@@ -103,7 +105,7 @@ async function sendViaZeptoMail(p: {
   mode: SendResult['mode'];
   file: BookFile;
   filename: string;
-}): Promise<void> {
+}): Promise<string | undefined> {
   let attachments: { content: string; mime_type: string; name: string }[] | undefined;
   if (p.mode === 'attachment') {
     const res = await fetch(p.file.url);
@@ -128,4 +130,6 @@ async function sendViaZeptoMail(p: {
     const body = await res.text().catch(() => '');
     throw new Error(`ZeptoMail ${res.status}: ${body.slice(0, 300)}`);
   }
+  const json: any = await res.json().catch(() => null);
+  return typeof json?.request_id === 'string' ? json.request_id : undefined;
 }
