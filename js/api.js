@@ -619,8 +619,10 @@
 
   // ─── Resources (books) ────────────────────────────────────────────────────
   // Every book is emailed as a PDF (which proves the address is real). Free
-  // books go to anyone; paid books link out to buy, and are free for Substack
-  // subscribers once their email is verified in the subscriber pop-up.
+  // books go to anyone. Paid books with a USD price are bought by card through
+  // Stripe Checkout and emailed once the payment clears; others link out to
+  // buyUrl. Paid books are free for Substack subscribers once their email is
+  // verified in the subscriber pop-up.
   // Expected container: <div id="cms-resources-list"></div>
 
   var _resources = [];
@@ -675,7 +677,8 @@
     var cover = mediaUrl(res.cover, "medium");
     var paid = res.access === "paid";
     var unlocked = paid && !!subscriberEmail();
-    var price = res.price ? " · " + escHtml(res.price) : "";
+    var price = priceLabel(res) ? " · " + escHtml(priceLabel(res)) : "";
+    var buyable = canBuy(res);
     var getButton = function (label) {
       return (
         '<button type="button" class="btn-gold resource-cta resource-get" aria-expanded="false" aria-controls="res-form-' +
@@ -696,7 +699,12 @@
         '<span class="resource-badge resource-badge--sub">Free for paid subscribers</span>';
       action =
         getButton("Get your copy") +
-        (res.buyUrl
+        (buyable
+          ? '<button type="button" class="resource-text-link resource-buy">Or buy it' +
+            price +
+            "</button>" +
+            '<p class="resource-status" role="status" aria-live="polite"></p>'
+          : res.buyUrl
           ? '<a class="resource-text-link" href="' +
             escHtml(res.buyUrl) +
             '" target="_blank" rel="noopener noreferrer">Or buy it' +
@@ -709,7 +717,12 @@
         price +
         "</span>";
       action =
-        (res.buyUrl
+        (buyable
+          ? '<button type="button" class="btn-gold resource-cta resource-buy">Buy' +
+            price +
+            ' <span class="arrow" aria-hidden="true">&rarr;</span></button>' +
+            '<p class="resource-status" role="status" aria-live="polite"></p>'
+          : res.buyUrl
           ? '<a class="btn-gold resource-cta" href="' +
             escHtml(res.buyUrl) +
             '" target="_blank" rel="noopener noreferrer">Buy' +
@@ -717,14 +730,16 @@
             ' <span class="arrow" aria-hidden="true">&rarr;</span></a>'
           : "") +
         '<button type="button" class="resource-text-link resource-unlock">' +
-        (res.buyUrl
+        (buyable || res.buyUrl
           ? "Or get it free as a paid Substack subscriber"
           : "Free for paid Substack subscribers") +
         "</button>";
     }
 
     return (
-      '<article class="cms-blog-card resource-card">' +
+      '<article class="cms-blog-card resource-card" data-idx="' +
+      idx +
+      '">' +
       (cover
         ? '<div class="resource-cover"><img src="' +
           escHtml(cover) +
@@ -751,6 +766,47 @@
       "</div>" +
       "</article>"
     );
+  }
+
+  // A USD price set in the CMS means the book can be bought here by card.
+  function canBuy(res) {
+    return res.access === "paid" && Number(res.priceUsd) >= 0.5;
+  }
+  function priceLabel(res) {
+    var n = Number(res.priceUsd);
+    if (canBuy(res)) return "$" + (n % 1 ? n.toFixed(2) : String(n));
+    return res.price || "";
+  }
+
+  // Sends the buyer to Stripe Checkout for this book.
+  function startCheckout(btn) {
+    var card = btn.closest(".resource-card");
+    var res = _resources[+card.getAttribute("data-idx")];
+    var status = card.querySelector(".resource-action .resource-status");
+    var label = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "Opening secure checkout…";
+    if (status) {
+      status.className = "resource-status";
+      status.textContent = "";
+    }
+    apiFetch("/resources/" + encodeURIComponent(res.documentId) + "/checkout", {
+      method: "POST",
+      body: JSON.stringify({}),
+    })
+      .then(function (json) {
+        if (!json || !json.url) throw new Error();
+        window.location.href = json.url;
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        btn.innerHTML = label;
+        if (status) {
+          status.classList.add("is-error");
+          status.textContent =
+            (err && err.message) || "We couldn't open the payment page. Try again in a minute.";
+        }
+      });
   }
 
   function renderResourceList() {
@@ -862,6 +918,11 @@
       });
 
     el.addEventListener("click", function (e) {
+      var buyBtn = e.target.closest(".resource-buy");
+      if (buyBtn) {
+        startCheckout(buyBtn);
+        return;
+      }
       var unlockBtn = e.target.closest(".resource-unlock");
       if (unlockBtn) {
         openSubscriberDialog(unlockBtn);
@@ -897,6 +958,106 @@
       });
     }
     initSubscriberDialog();
+    handleCheckoutReturn();
+  }
+
+  // ─── Back from Stripe Checkout ────────────────────────────────────────────
+  // Stripe returns buyers to /blog?order=<session>#resources (paid) or
+  // /blog?checkout=cancelled#resources. A paid order is confirmed in a dialog
+  // that follows the email going out.
+
+  function handleCheckoutReturn() {
+    var params = new URLSearchParams(location.search);
+    var session = params.get("order");
+    var cancelled = params.get("checkout") === "cancelled";
+    if (!session && !cancelled) return;
+    // Drop the query so a refresh or a shared link doesn't repeat this.
+    history.replaceState(null, "", location.pathname + "#resources");
+
+    if (cancelled) {
+      var list = document.getElementById("cms-resources-list");
+      if (list) {
+        list.insertAdjacentHTML(
+          "beforebegin",
+          '<p class="resource-notice" role="status">Checkout cancelled. You weren\'t charged.</p>',
+        );
+      }
+      return;
+    }
+    if (/^cs_(test|live)_[A-Za-z0-9]+$/.test(session)) showOrderStatus(session);
+  }
+
+  function showOrderStatus(session) {
+    var dlg = document.getElementById("orderDialog");
+    if (!dlg || typeof dlg.showModal !== "function") return;
+    var title = dlg.querySelector("#orderTitle");
+    var lead = dlg.querySelector("#orderLead");
+    var CONTACT =
+      ' Questions? Email <a href="mailto:info@capitalasaforce.com">info@capitalasaforce.com</a>.';
+
+    function book(o) {
+      return "<strong>" + escHtml(o.title || "your book") + "</strong>";
+    }
+    function to(o) {
+      return o.email ? " to <strong>" + escHtml(o.email) + "</strong>" : "";
+    }
+    function render(state, o) {
+      o = o || {};
+      if (state === "sent") {
+        title.textContent = "Your book is on its way";
+        lead.innerHTML =
+          "We emailed " + book(o) + to(o) +
+          ". It can take a minute; if it isn't there, look in spam or promotions. Stripe sends your receipt separately.";
+      } else if (state === "send_failed") {
+        title.textContent = "Payment received";
+        lead.innerHTML =
+          "Your payment went through, but the email with " + book(o) +
+          " didn't send. We've been alerted and will get it to you shortly." + CONTACT;
+      } else if (state === "slow") {
+        title.textContent = "Confirming your payment";
+        lead.innerHTML =
+          "Stripe hasn't confirmed the payment yet. When it does, we'll email " + book(o) +
+          to(o) + " automatically; you don't need to do anything." + CONTACT;
+      } else if (state === "unknown") {
+        title.textContent = "We couldn't find that order";
+        lead.innerHTML = "If you were charged, we'll make it right." + CONTACT;
+      } else {
+        title.textContent = "Payment received";
+        lead.innerHTML = "Thank you. We're emailing " + book(o) + to(o) + " now…";
+      }
+    }
+
+    dlg.querySelectorAll("[data-order-close]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        dlg.close();
+      });
+    });
+    dlg.addEventListener("click", function (e) {
+      if (e.target === dlg) dlg.close();
+    });
+    dlg.addEventListener("close", function () {
+      document.documentElement.classList.remove("sub-dialog-open");
+    });
+
+    render("checking");
+    document.documentElement.classList.add("sub-dialog-open");
+    dlg.showModal();
+
+    var tries = 0;
+    (function poll() {
+      apiFetch("/book-orders/status?session_id=" + encodeURIComponent(session))
+        .then(function (o) {
+          if (o.status === "sent" || o.status === "send_failed") return render(o.status, o);
+          if (++tries >= 15) return render("slow", o);
+          render("checking", o);
+          setTimeout(poll, 2000);
+        })
+        .catch(function (err) {
+          if (err && (err.status === 404 || err.status === 400)) return render("unknown");
+          if (++tries >= 15) return render("slow");
+          setTimeout(poll, 2000);
+        });
+    })();
   }
 
   // ─── Substack subscriber pop-up ───────────────────────────────────────────
@@ -1019,10 +1180,11 @@
   // Called by the Research tabs whenever Resources becomes the active tab.
   function maybeAskSubscriber() {
     if (subscriberEmail()) return;
+    if (/[?&](order|checkout)=/.test(location.search)) return;
     // A short pause lets the tab switch land before the pop-up appears.
     setTimeout(function () {
       var panel = document.getElementById("panel-resources");
-      if (panel && !panel.hidden && !subscriberEmail()) {
+      if (panel && !panel.hidden && !subscriberEmail() && !document.querySelector("dialog[open]")) {
         openSubscriberDialog(document.getElementById("tab-resources"));
       }
     }, 350);

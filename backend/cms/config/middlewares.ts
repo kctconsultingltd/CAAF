@@ -34,7 +34,8 @@ const config: Core.Config.Middlewares = [
   "global::rate-limit",
   "strapi::poweredBy",
   "strapi::query",
-  "strapi::body",
+  // includeUnparsed keeps the raw body for the Stripe webhook signature check.
+  { name: "strapi::body", config: { includeUnparsed: true } },
   "strapi::session",
   "strapi::favicon",
   "strapi::public",

@@ -8,7 +8,7 @@
 
 // Staging emails point at the staging site, so its assets (logo) and links
 // match what's deployed there.
-const SITE = /staging/i.test(process.env.RAILWAY_ENVIRONMENT_NAME || '')
+export const SITE = /staging/i.test(process.env.RAILWAY_ENVIRONMENT_NAME || '')
   ? 'https://staging.capitalasaforce.com'
   : 'https://www.capitalasaforce.com';
 // Trimmed logo served with Cross-Origin-Resource-Policy: cross-origin (see
@@ -43,7 +43,8 @@ export interface BookEmailInput {
   fileUrl: string;
   filename: string;
   sizeBytes: number;
-  viaSubscription: boolean;
+  // Why they have it: a free book, a paid subscriber's copy, or a purchase.
+  reason: 'free' | 'subscription' | 'purchase';
 }
 
 function sizeLabel(bytes: number): string {
@@ -63,9 +64,19 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
     b.mode === 'attachment'
       ? `${b.title} is attached as a PDF.`
       : `${b.title} is ready to download.`;
-  const intro = b.viaSubscription
-    ? 'Thank you for being a paid subscriber to Capital As A Force. Every book in our library is included with your subscription.'
-    : 'Thank you for your interest in our research.';
+  const intro = {
+    free: 'Thank you for your interest in our research.',
+    subscription:
+      'Thank you for being a paid subscriber to Capital As A Force. Every book in our library is included with your subscription.',
+    purchase: 'Thank you for your purchase. Your payment went through, and the book is yours to keep.',
+  }[b.reason];
+  const eyebrow = { free: 'Your book', subscription: 'Included with your subscription', purchase: 'Your purchase' }[b.reason];
+  // Paid subscribers already have every book; buyers just paid, so the Substack pitch would grate.
+  const pitchSubstack = b.reason === 'free';
+  const why =
+    b.reason === 'purchase'
+      ? 'You received this email because you bought this book on capitalasaforce.com. Your receipt comes separately from Stripe.'
+      : 'You received this email because this address was entered to request a book on capitalasaforce.com.';
   const about = excerpt(b.description);
 
   // Landscape covers (auto-generated from a slide deck's first page) span the
@@ -143,7 +154,7 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
     <tr>
       <td class="px" style="padding:36px 40px 0;font-family:Arial,Helvetica,sans-serif;">
         <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.gold};font-weight:bold;">
-          ${b.viaSubscription ? 'Included with your subscription' : 'Your book'}
+          ${eyebrow}
         </div>
         <h1 class="h1" style="margin:10px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:36px;font-weight:normal;color:${C.ink};">
           ${esc(b.title)}
@@ -180,7 +191,7 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
               <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.gold};font-weight:bold;margin-bottom:8px;">Keep reading</div>
               Explore more of our <a href="${SITE}/blog#insights" style="color:${C.ink};font-weight:bold;">research and insights</a>,
               browse the full <a href="${SITE}/blog#resources" style="color:${C.ink};font-weight:bold;">resources library</a>${
-                b.viaSubscription
+                !pitchSubstack
                   ? ''
                   : `, or <a href="${SUBSTACK}/subscribe" style="color:${C.ink};font-weight:bold;">subscribe on Substack</a>. Paid subscribers get every book free`
               }.
@@ -201,7 +212,7 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
           <a href="mailto:${CONTACT}" style="color:${C.goldBright};text-decoration:none;">${CONTACT}</a>
         </div>
         <div style="margin-top:14px;color:#7d8a9b;">
-          You received this email because this address was entered to request a book on capitalasaforce.com.
+          ${why}
         </div>
       </td>
     </tr>
@@ -214,7 +225,7 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
 </html>`;
 
   const text = [
-    b.viaSubscription ? 'INCLUDED WITH YOUR SUBSCRIPTION' : 'YOUR BOOK',
+    eyebrow.toUpperCase(),
     b.title + (b.author ? ` by ${b.author}` : ''),
     '',
     'Hello,',
@@ -228,12 +239,12 @@ export function buildBookEmail(b: BookEmailInput): { subject: string; html: stri
     'Keep reading',
     `Research and insights: ${SITE}/blog#insights`,
     `Resources library: ${SITE}/blog#resources`,
-    ...(b.viaSubscription ? [] : [`Subscribe on Substack (paid subscribers get every book free): ${SUBSTACK}/subscribe`]),
+    ...(!pitchSubstack ? [] : [`Subscribe on Substack (paid subscribers get every book free): ${SUBSTACK}/subscribe`]),
     '',
     '--',
     'Capital As A Force',
     `${SITE} · ${CONTACT}`,
-    'You received this email because this address was entered to request a book on capitalasaforce.com.',
+    why,
   ].join('\n');
 
   return { subject, html, text, preheader };

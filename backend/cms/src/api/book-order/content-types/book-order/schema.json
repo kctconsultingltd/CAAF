@@ -1,0 +1,29 @@
+{
+  "kind": "collectionType",
+  "collectionName": "book_orders",
+  "info": {
+    "singularName": "book-order",
+    "pluralName": "book-orders",
+    "displayName": "Book Order",
+    "description": "One row per book bought by card through Stripe Checkout. The status says whether the PDF reached the buyer's inbox."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "email": { "type": "email" },
+    "resource": { "type": "relation", "relation": "manyToOne", "target": "api::resource.resource" },
+    "resourceTitle": { "type": "string" },
+    "amount": { "type": "decimal" },
+    "currency": { "type": "string", "default": "usd" },
+    "status": {
+      "type": "enumeration",
+      "enum": ["pending", "paid", "sent", "send_failed"],
+      "default": "pending",
+      "required": true
+    },
+    "stripeSessionId": { "type": "string", "unique": true, "required": true },
+    "stripePaymentIntentId": { "type": "string" },
+    "sentAt": { "type": "datetime" },
+    "lastError": { "type": "text" }
+  }
+}

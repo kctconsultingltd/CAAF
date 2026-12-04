@@ -45,7 +45,7 @@ export async function sendBookEmail(
   to: string,
   book: BookInfo,
   file: BookFile,
-  viaSubscription: boolean
+  reason: BookEmailInput['reason']
 ): Promise<SendResult> {
   const sizeBytes = (Number(file.size) || 0) * 1024;
   const mode: SendResult['mode'] = sizeBytes > 0 && sizeBytes <= MAX_ATTACHMENT_BYTES ? 'attachment' : 'link';
@@ -60,7 +60,7 @@ export async function sendBookEmail(
     fileUrl: file.url,
     filename,
     sizeBytes,
-    viaSubscription,
+    reason,
   });
 
   // Same providers the rest of the site uses: ZeptoMail first (pitch

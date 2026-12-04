@@ -27,6 +27,7 @@
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.0.0",
     "resend": "^6.12.2",
+    "stripe": "^17.7.0",
     "styled-components": "^6.0.0"
   },
   "devDependencies": {

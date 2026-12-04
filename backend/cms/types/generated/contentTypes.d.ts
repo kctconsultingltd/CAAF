@@ -464,6 +464,50 @@ export interface ApiBlogLinkBlogLink extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiBookOrderBookOrder extends Struct.CollectionTypeSchema {
+  collectionName: 'book_orders';
+  info: {
+    description: "One row per book bought by card through Stripe Checkout. The status says whether the PDF reached the buyer's inbox.";
+    displayName: 'Book Order';
+    pluralName: 'book-orders';
+    singularName: 'book-order';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Decimal;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'usd'>;
+    email: Schema.Attribute.Email;
+    lastError: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::book-order.book-order'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    resource: Schema.Attribute.Relation<'manyToOne', 'api::resource.resource'>;
+    resourceTitle: Schema.Attribute.String;
+    sentAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['pending', 'paid', 'sent', 'send_failed']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'pending'>;
+    stripePaymentIntentId: Schema.Attribute.String;
+    stripeSessionId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiDealSubmissionDealSubmission
   extends Struct.CollectionTypeSchema {
   collectionName: 'deal_submissions';
@@ -789,7 +833,7 @@ export interface ApiResourceDownloadResourceDownload
 export interface ApiResourceResource extends Struct.CollectionTypeSchema {
   collectionName: 'resources';
   info: {
-    description: 'Books listed under Research > Resources. Every book is emailed as a PDF. Free books go to anyone; paid books link out to buyUrl and are free for paid Substack subscribers, so upload the PDF on paid books too.';
+    description: 'Books listed under Research > Resources. Every book is emailed as a PDF. Free books go to anyone. Paid books: set priceUsd to sell them by card through Stripe (or buyUrl to link out to another store), and upload the PDF, which is also sent free to paid Substack subscribers.';
     displayName: 'Book';
     pluralName: 'resources';
     singularName: 'resource';
@@ -827,6 +871,13 @@ export interface ApiResourceResource extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     order: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     price: Schema.Attribute.String;
+    priceUsd: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0.5;
+        },
+        number
+      >;
     publishedAt: Schema.Attribute.DateTime;
     title: Schema.Attribute.String & Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
@@ -1453,6 +1504,7 @@ declare module '@strapi/strapi' {
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
       'api::blog-link.blog-link': ApiBlogLinkBlogLink;
+      'api::book-order.book-order': ApiBookOrderBookOrder;
       'api::deal-submission.deal-submission': ApiDealSubmissionDealSubmission;
       'api::deal.deal': ApiDealDeal;
       'api::event.event': ApiEventEvent;

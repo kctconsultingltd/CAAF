@@ -373,6 +373,18 @@
       </div>
     </dialog>
 
+    <!-- Shown on return from Stripe Checkout: follows the book email going out. -->
+    <dialog id="orderDialog" class="sub-dialog order-dialog" aria-labelledby="orderTitle" aria-describedby="orderLead">
+      <button type="button" class="sub-close" data-order-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="sub-view" role="status" aria-live="polite">
+        <h2 class="sub-title" id="orderTitle">Payment received</h2>
+        <p class="sub-lead" id="orderLead"></p>
+        <button type="button" class="btn-gold resource-submit order-dialog-done" data-order-close>Back to the books</button>
+      </div>
+    </dialog>
+
     <script src="js/api.js" defer></script>
     <button class="back-to-top" id="backToTop" aria-label="Back to top">
       <svg
