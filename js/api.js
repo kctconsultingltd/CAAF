@@ -1630,6 +1630,9 @@
     }
     document.documentElement.classList.add("atlas-pop-open");
     dialog.showModal();
+    // Start focus on the dialog, not its close button, so no focus ring
+    // greets visitors who didn't use the keyboard; Tab reaches the button.
+    dialog.focus();
   }
 
   function fetchNextEvent() {

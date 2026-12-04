@@ -945,12 +945,15 @@
      respects a 14-day snooze: see loadHomePopups() in js/api.js.
      Counts are typed in here; update them when The Atlas changes.
      ═══════════════════════════════════════════════ -->
-    <dialog class="atlas-pop" id="atlasDialog" aria-labelledby="atlasPopTitle">
+    <dialog class="atlas-pop" id="atlasDialog" aria-labelledby="atlasPopTitle" tabindex="-1">
       <div class="atlas-pop-inner">
-        <button type="button" class="atlas-pop-close" data-atlas-close aria-label="Close">&times;</button>
-        <p class="atlas-pop-eyebrow">New from Capital as a Force<span class="atlas-pop-eyebrow-extra"> &middot; The Atlas</span></p>
-        <h2 class="atlas-pop-title" id="atlasPopTitle">Who moves African capital, <em>and how to reach them.</em></h2>
-        <p class="atlas-pop-lead">Six connected research tools, each curated, sourced and updated on a published schedule.</p>
+        <div class="atlas-pop-head">
+          <h2 class="atlas-pop-title" id="atlasPopTitle">Who moves African capital, <em>and how to reach them.</em></h2>
+          <button type="button" class="atlas-pop-close" data-atlas-close aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <p class="atlas-pop-lead"><strong>The Atlas</strong>, new from Capital as a Force<span class="atlas-pop-lead-extra">: six connected research tools, each curated, sourced and updated on a published schedule</span>.</p>
+        </div>
         <ul class="atlas-pop-tools">
           <li>
             <a class="atlas-tool" href="https://theatlas.capitalasaforce.com/lp-atlas?utm_source=capitalasaforce&amp;utm_medium=popup&amp;utm_content=lp-atlas" data-atlas-go>
