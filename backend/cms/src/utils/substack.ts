@@ -258,17 +258,19 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((v) => v.trim() !== ''));
 }
 
+// Plan names that mean paid access. Substack's export labels free subscribers
+// "other" (not "free"), so anything outside this list counts as free.
+const PAID_PLANS = new Set(['monthly', 'yearly', 'annual', 'founding', 'comp', 'gift']);
+
 /**
- * Reads the plan from a Substack export row. Uses the "plan" column when
- * present (anything but "free" is paid), else "active_subscription"
- * (true = paid). Returns undefined when the file has neither column.
+ * Reads the plan from a Substack export row. "active_subscription" decides
+ * when the file has it: TRUE for paid, comp and gift; FALSE for free and for
+ * lapsed paid subscribers, whose plan column can still say "yearly". Without
+ * it, a paid plan name counts. Returns undefined when the file has neither.
  */
-function csvPaid(row: string[], planCol: number, activeCol: number): boolean | undefined {
-  if (planCol !== -1) {
-    const plan = (row[planCol] ?? '').trim().toLowerCase();
-    return !!plan && plan !== 'free';
-  }
+export function csvPaid(row: string[], planCol: number, activeCol: number): boolean | undefined {
   if (activeCol !== -1) return /^(true|yes|1)$/i.test((row[activeCol] ?? '').trim());
+  if (planCol !== -1) return PAID_PLANS.has((row[planCol] ?? '').trim().toLowerCase());
   return undefined;
 }
 
