@@ -27,8 +27,11 @@ export interface SubscriberEntry {
   paid?: boolean;
 }
 
+// The publication's current address. The old tochukwuezeukwu.substack.com
+// redirects here, and a redirected POST is resent as a GET without its body,
+// so the subscriber list must be asked for here directly.
 export function publicationHost(): string {
-  return (process.env.SUBSTACK_PUBLICATION || 'tochukwuezeukwu.substack.com')
+  return (process.env.SUBSTACK_PUBLICATION || 'capitalasaforce.substack.com')
     .replace(/^https?:\/\//, '')
     .replace(/\/+$/, '');
 }
