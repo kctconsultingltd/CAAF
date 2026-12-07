@@ -25,6 +25,21 @@ export function formatUsd(amount: number): string {
   return '$' + (Number.isInteger(amount) ? String(amount) : amount.toFixed(2));
 }
 
+/**
+ * The line under the book's title on the Stripe Checkout page: the book's description from the
+ * CMS (the same text as on the site's book card), then who wrote it and how it is delivered.
+ */
+export function checkoutDescription(resource: { description?: unknown; author?: unknown }): string {
+  let about = typeof resource.description === 'string' ? resource.description : '';
+  about = about.replace(/\s+/g, ' ').trim();
+  if (about.length > 300) about = about.slice(0, 299).replace(/\s+\S*$/, '') + '…';
+  if (about && !/[.!?…]$/.test(about)) about += '.';
+  const author = typeof resource.author === 'string' ? resource.author.trim() : '';
+  return [about, author ? `By ${author}.` : '', 'The PDF is emailed to you after payment.']
+    .filter(Boolean)
+    .join(' ');
+}
+
 export async function createCheckout(
   strapi: any,
   resource: any,
@@ -44,7 +59,7 @@ export async function createCheckout(
           unit_amount: Math.round(amount * 100),
           product_data: {
             name: resource.title,
-            description: resource.author ? `By ${resource.author}. The PDF is emailed to you after payment.` : 'The PDF is emailed to you after payment.',
+            description: checkoutDescription(resource),
             ...(cover ? { images: [cover] } : {}),
           },
         },
