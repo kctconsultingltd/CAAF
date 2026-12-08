@@ -581,10 +581,7 @@
     if (!tabs.length) return;
     var intro = document.getElementById("researchIntro");
 
-    var current = null;
     function show(name) {
-      var changed = name !== current;
-      current = name;
       tabs.forEach(function (tab) {
         var on = tab.getAttribute("data-tab") === name;
         tab.setAttribute("aria-selected", on ? "true" : "false");
@@ -594,7 +591,6 @@
       if (intro && intro.getAttribute("data-" + name)) {
         intro.textContent = intro.getAttribute("data-" + name);
       }
-      if (changed && name === "resources") maybeAskSubscriber();
     }
     function fromHash() {
       show(location.hash === "#resources" ? "resources" : "insights");
@@ -1061,8 +1057,9 @@
   }
 
   // ─── Substack subscriber pop-up ───────────────────────────────────────────
-  // Shown every time the Resources tab opens, unless this device has already
-  // verified a subscriber email.
+  // Opened only on request: from the subscriber bar or a book's "free for paid
+  // Substack subscribers" link. It no longer pops up when Resources opens
+  // (client request, 8 Dec 2026).
 
   var _subDialog = null;
   var _subReturnFocus = null;
@@ -1175,19 +1172,6 @@
     document.documentElement.classList.add("sub-dialog-open");
     dlg.showModal();
     input.focus();
-  }
-
-  // Called by the Research tabs whenever Resources becomes the active tab.
-  function maybeAskSubscriber() {
-    if (subscriberEmail()) return;
-    if (/[?&](order|checkout)=/.test(location.search)) return;
-    // A short pause lets the tab switch land before the pop-up appears.
-    setTimeout(function () {
-      var panel = document.getElementById("panel-resources");
-      if (panel && !panel.hidden && !subscriberEmail() && !document.querySelector("dialog[open]")) {
-        openSubscriberDialog(document.getElementById("tab-resources"));
-      }
-    }, 350);
   }
 
   // ─── Deals & Investor Interest (commented out — not live yet) ────────────
